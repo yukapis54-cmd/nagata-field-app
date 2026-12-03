@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#00596c">
+  <title>現場点検アプリ</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/jszip.min.js"></script>
+  <script defer src="photolog.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="vendor/tesseract/tesseract.min.js"></script>
+  <script defer src="vendor/xlsx/xlsx.full.min.js"></script>
+  <script defer src="ocr.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <h1>現場点検アプリ</h1>
+      <p id="offline-status" role="status"></p>
+    </div>
+  </header>
+  <main id="photo-panel" class="wrap">
+    <section class="panel" aria-labelledby="capture-heading">
+      <h2 id="capture-heading">撮影する</h2>
+      <label for="site">現場名</label>
+      <input id="site" list="sites" placeholder="例：中央ビル" required>
+      <datalist id="sites"></datalist>
+      <fieldset>
+        <legend>階を選ぶ</legend>
+        <div id="floor-grid" class="floor-grid">
+          <button type="button" data-floor="B1" aria-pressed="false">B1</button>
+          <button type="button" data-floor="1F" aria-pressed="false">1F</button>
+          <button type="button" data-floor="2F" aria-pressed="false">2F</button>
+          <button type="button" data-floor="3F" aria-pressed="false">3F</button>
+          <button type="button" data-floor="4F" aria-pressed="false">4F</button>
+          <button type="button" data-floor="5F" aria-pressed="false">5F</button>
+          <button type="button" data-floor="6F" aria-pressed="false">6F</button>
+          <button type="button" data-floor="7F" aria-pressed="false">7F</button>
+          <button type="button" data-floor="8F" aria-pressed="false">8F</button>
+          <button type="button" data-floor="9F" aria-pressed="false">9F</button>
+          <button type="button" data-floor="10F" aria-pressed="false">10F</button>
+          <button type="button" data-floor="屋上" aria-pressed="false">屋上</button>
+          <button type="button" data-floor="" aria-pressed="false">その他（自由入力）</button>
+        </div>
+      </fieldset>
+      <label for="floor">階・階段番号（自由入力）</label>
+      <div class="floor-row">
+        <button id="minus" type="button" aria-label="1階下げる">−</button>
+        <input id="floor" placeholder="例：3F、B1、屋上" required>
+        <button id="plus" type="button" aria-label="1階上げる">＋</button>
+      </div>
+      <fieldset>
+        <legend>種別 <span>任意</span></legend>
+        <div class="tags" id="tags">
+          <button aria-pressed="false">誘導灯</button>
+          <button aria-pressed="false">感知器</button>
+          <button aria-pressed="false">消火器</button>
+          <button aria-pressed="false">その他</button>
+        </div>
+      </fieldset>
+      <label for="memo">メモ <span>任意</span></label>
+      <textarea id="memo" rows="2" placeholder="設置場所など"></textarea>
+      <button class="primary" id="shoot" type="button">📷 カメラで撮る</button>
+      <input type="file" accept="image/*" capture="environment" id="camera" multiple hidden>
+      <p id="capture-status" role="status"></p>
+      <div id="last" class="last" hidden>
+        <img id="last-image" alt="直前の写真">
+        <div><strong>直前の写真</strong><div id="last-caption"></div></div>
+        <button id="share-last">📱 スマホに保存/共有</button>
+        <button id="undo">取り消し</button>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="library-heading">
+      <h2 id="library-heading">写真一覧</h2>
+      <div class="filters">
+        <div><label for="site-filter">現場</label><select id="site-filter"></select></div>
+        <div><label for="floor-filter">階・階段番号</label><select id="floor-filter"></select></div>
+      </div>
+      <p id="stats"></p>
+      <div id="gallery"></div>
+      <div class="export">
+        <button id="share-filter" class="primary">絞り込み結果をまとめて共有/保存</button>
+        <button id="share-all">全件をまとめて共有/保存</button>
+        <button id="export-filter" class="primary">絞り込み結果をZIP</button>
+        <button id="export-all">全件をZIP</button>
+      </div>
+      <label for="photolog-size">写真台帳の1ページの枚数</label>
+      <select id="photolog-size">
+        <option value="2">2枚（1列 × 2段）</option>
+        <option value="4">4枚（2列 × 2段）</option>
+        <option value="6" selected>6枚（2列 × 3段）</option>
+      </select>
+      <div class="export">
+        <button id="photolog-pdf" class="primary">📄 写真台帳をPDF</button>
+        <button id="photolog-print">🖨 印刷する</button>
+        <button id="photolog-share" hidden>PDFを共有/保存</button>
+      </div>
+      <p id="library-status" role="status"></p>
+    </section>
+    <section class="panel" aria-labelledby="settings-heading">
+      <h2 id="settings-heading">設定</h2>
+      <label class="toggle"><input type="checkbox" id="auto-share"> 撮影のたびに共有シートも開く</label>
+      <details>
+        <summary>ヘルプ</summary>
+        <p>iPhone：Safariの共有メニュー →「ホーム画面に追加」</p>
+        <p>Android：Chromeの︙メニュー →「ホーム画面に追加」または「インストール」</p>
+      </details>
+    </section>
+  </main>
+  <footer id="photo-footer" class="wrap"><p id="storage-status">保存領域：通常</p></footer>
+  <main id="ocr-panel" class="wrap" hidden>
+    <div class="ocr-toolbar"><h2>OCR転記</h2><button id="open-settings">⚙ 設定</button></div>
+    <p class="ocr-notice">初回は読み取り部品の取得に時間がかかることがあります。完了後はオフラインで使えます。</p>
+    <nav class="ocr-modes" aria-label="読み取りモード">
+      <button id="mode-sheet" aria-pressed="true">点検表を読み取る</button>
+      <button id="mode-plate" aria-pressed="false">型式番号を読む</button>
+    </nav>
+    <section class="panel" aria-labelledby="source-title">
+      <h2 id="source-title">点検表の写真</h2>
+      <p id="engine-status"></p>
+      <p id="privacy">顧客情報や個人情報が写る場合は、取り扱いにご注意ください。ブラウザ内エンジンでは画像と結果を端末内で処理します。</p>
+      <label id="floor-field" hidden>階 <input id="ocr-floor" placeholder="例 3F" maxlength="40"></label>
+      <div class="actions">
+        <button id="ocr-camera-button">写真を撮る</button>
+        <input id="ocr-camera" type="file" accept="image/*" capture="environment" hidden>
+        <button id="ocr-files-button">ファイルを選ぶ</button>
+        <input id="files" type="file" accept="image/*" multiple hidden>
+        <button id="ledger-open">台帳の写真から選ぶ</button>
+      </div>
+      <p id="selection">写真が選択されていません。</p>
+      <div id="preview-controls" hidden>
+        <div class="actions"><button id="rotate">右に90°回転</button><label><input id="contrast" type="checkbox"> コントラスト補正</label></div>
+        <canvas id="preview" role="img" aria-label="選択した先頭写真のプレビュー"></canvas>
+      </div>
+      <div class="read"><button id="recognize" class="primary" disabled>読み取り開始</button><progress id="progress" max="100" value="0" aria-label="読み取りの進捗"></progress></div>
+      <p id="status" role="status"></p>
+    </section>
+    <section class="panel" aria-labelledby="result-title">
+      <div class="section-title"><h2 id="result-title">読み取り結果</h2><div class="actions"><button id="add-row">＋ 行を追加</button><button id="add-column">＋ 列を追加</button></div></div>
+      <p><mark>要確認</mark>のセルを含め、出力前に写真と照合してください。見出しやセルは直接編集できます。手書きは精度が下がるので必ず目視確認してください。</p>
+      <div class="table-scroll" tabindex="0" aria-label="編集可能な読み取り結果"><table id="results"><thead></thead><tbody></tbody></table></div>
+      <p id="empty">読み取り結果がここに表示されます。</p>
+      <details><summary>生OCR結果</summary><pre id="raw"></pre></details>
+      <div class="actions"><button id="csv">CSV</button><button id="xlsx">Excel</button><button id="copy">クリップボードにコピー</button></div>
+      <p id="export-status" role="status"></p>
+    </section>
+    <details class="panel help"><summary>使い方・撮り方のコツ</summary><ol><li>読み取りモードを選び、写真を撮るかファイルを選びます。銘板は階を入力してから、同じ階の写真をまとめて選べます。</li><li>点検表は真上から、明るい場所で影を避けて撮ります。枠線のある表は1枚ずつ撮影してください。</li><li>読み取り後、写真と表を照合し、必要な箇所を直してから出力します。手書きは精度が下がるので必ず目視確認してください。</li></ol></details>
+  </main>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="settings-form">
+      <h2 id="settings-title">OCR設定</h2>
+      <label>OCRエンジン<select id="engine"><option value="local">ブラウザ内（Tesseract・無料）</option><option value="gemini">Google Gemini API</option><option value="vision">Google Cloud Vision API</option></select></label>
+      <div id="api-fields" hidden>
+        <p class="warning">画像が外部（Google）に送信されます。</p>
+        <label>APIキー<input id="api-key" type="password" autocomplete="off"></label>
+        <label><input id="remember" type="checkbox"> この端末に保存</label>
+        <label id="model-field">Gemini モデル名<input id="model" spellcheck="false"></label>
+      </div>
+      <div class="actions"><button type="button" id="cancel-settings">閉じる</button><button class="primary">設定を適用</button></div>
+    </form>
+  </dialog>
+  <dialog id="ledger-picker" aria-labelledby="ledger-title">
+    <h2 id="ledger-title">台帳の写真から選ぶ</h2>
+    <div class="filters">
+      <div><label for="ledger-site">現場</label><select id="ledger-site"></select></div>
+      <div><label for="ledger-floor">階・階段番号</label><select id="ledger-floor"></select></div>
+    </div>
+    <p id="ledger-status" role="status"></p>
+    <div id="ledger-photos" class="photos"></div>
+    <div class="actions">
+      <button id="ledger-close">閉じる</button>
+      <button id="ledger-use" class="primary">選んだ写真を使う</button>
+    </div>
+  </dialog>
+  <nav class="app-tabs" aria-label="機能の切り替え">
+    <button id="tab-photo" aria-controls="photo-panel" aria-pressed="true">📷 写真台帳</button>
+    <button id="tab-ocr" aria-controls="ocr-panel" aria-pressed="false">🔤 OCR転記</button>
+  </nav>
+  <dialog id="detail" aria-labelledby="detail-heading">
+    <h2 id="detail-heading">写真の詳細</h2>
+    <img id="detail-image" alt="保存した写真">
+    <p id="detail-caption"></p>
+    <label for="edit-memo">メモ</label>
+    <textarea id="edit-memo" rows="3"></textarea>
+    <div class="dialog-actions">
+      <button id="share-detail">📱 スマホに保存/共有</button>
+      <button id="save-memo" class="primary">メモを保存</button>
+      <button id="delete-photo" class="danger">削除</button>
+      <button id="close-detail">閉じる</button>
+    </div>
+    <p id="detail-status" role="status"></p>
+  </dialog>
+  <div id="photolog-print-view" aria-hidden="true"></div>
+</body>
+</html>
